@@ -1,0 +1,3 @@
+site/config.php
+*.wav
+.DS_Store
