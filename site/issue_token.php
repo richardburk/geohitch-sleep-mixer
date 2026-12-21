@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// Verify Same-Origin request
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $host   = $_SERVER['HTTP_HOST'] ?? '';
 if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== $host) {
@@ -30,6 +31,7 @@ if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== $host) {
     exit;
 }
 
+// Verify CSRF token
 $raw  = file_get_contents('php://input');
 $data = json_decode($raw ?: '{}', true);
 if (!is_array($data) || empty($data['csrf_token']) || !hash_equals($_SESSION['csrf_token'] ?? '', (string)$data['csrf_token'])) {
@@ -38,6 +40,7 @@ if (!is_array($data) || empty($data['csrf_token']) || !hash_equals($_SESSION['cs
     exit;
 }
 
+// Prune expired tokens & cap active unused tokens at 10 per session
 $now = time();
 $_SESSION['play_tokens'] = array_filter($_SESSION['play_tokens'] ?? [], static fn($exp) => $exp > $now);
 if (count($_SESSION['play_tokens']) >= 10) {
@@ -45,6 +48,7 @@ if (count($_SESSION['play_tokens']) >= 10) {
 }
 
 $token = bin2hex(random_bytes(32));
-$_SESSION['play_tokens'][$token] = $now + 300;
+$_SESSION['play_tokens'][$token] = $now + 300; // Valid for 5 minutes
 
 echo json_encode(['ok' => true, 'play_token' => $token]);
+

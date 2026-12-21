@@ -24,7 +24,7 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'nonce-{$nonce}'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';");
+header("Content-Security-Policy: default-src 'self'; script-src 'none'; style-src 'self' 'nonce-{$nonce}'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';");
 
 if (empty($_SESSION['admin_csrf'])) {
     $_SESSION['admin_csrf'] = bin2hex(random_bytes(32));
@@ -33,20 +33,55 @@ $csrf = $_SESSION['admin_csrf'];
 
 $errorMsg = '';
 $now = time();
+$uaHash = hash('sha256', (string)($_SERVER['HTTP_USER_AGENT'] ?? ''));
+
+// Enforce 30-minute idle timeout & User-Agent binding for active admin sessions
+if (!empty($_SESSION['is_admin'])) {
+    $lastActive = (int)($_SESSION['admin_last_active'] ?? 0);
+    $boundUa    = (string)($_SESSION['admin_ua_hash'] ?? '');
+    if (($now - $lastActive) > 1800 || !hash_equals($boundUa, $uaHash)) {
+        $_SESSION['is_admin'] = false;
+        session_regenerate_id(true);
+        $errorMsg = 'Session expired. Please sign in again.';
+    } else {
+        $_SESSION['admin_last_active'] = $now;
+    }
+}
+
+// Verify Same-Origin on all POST requests (normalizing ports and privacy 'null' Origin)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $origin    = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+    $host      = strtolower(preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+    $fetchSite = strtolower((string)($_SERVER['HTTP_SEC_FETCH_SITE'] ?? ''));
+
+    $originHost = ($origin !== '' && $origin !== 'null')
+        ? strtolower((string)parse_url($origin, PHP_URL_HOST))
+        : '';
+
+    if (($originHost !== '' && $originHost !== $host)
+        || ($fetchSite !== '' && !in_array($fetchSite, ['same-origin', 'none'], true))) {
+        http_response_code(403);
+        exit('Cross-origin request blocked.');
+    }
+}
+
 
 // Handle Logout
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'logout') {
     if (hash_equals($csrf, (string)($_POST['csrf_token'] ?? ''))) {
         $_SESSION['is_admin'] = false;
+        unset($_SESSION['admin_last_active'], $_SESSION['admin_ua_hash']);
         session_regenerate_id(true);
     }
     header('Location: admin_stats.php');
     exit;
 }
 
-// Handle Login with 5-attempt / 15-minute lockout
+// Handle Login with both Session & MySQL IP-Level Lockout (5 attempts / 15 minutes)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login') {
     $lockUntil = (int)($_SESSION['admin_lock_until'] ?? 0);
+    $passInput = (string)($_POST['password'] ?? '');
+
     if ($lockUntil > $now) {
         $minsLeft = (int)ceil(($lockUntil - $now) / 60);
         $errorMsg = "Too many failed attempts. Try again in {$minsLeft} minute(s).";
@@ -54,25 +89,69 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
         $errorMsg = 'Invalid security token. Please refresh and try again.';
     } elseif (!defined('ADMIN_PASS_HASH') || ADMIN_PASS_HASH === '' || strpos(ADMIN_PASS_HASH, 'paste_your') !== false) {
         $errorMsg = 'ADMIN_PASS_HASH is not configured in config.php.';
+    } elseif (strlen($passInput) === 0 || strlen($passInput) > 128) {
+        $errorMsg = 'Invalid password length.';
     } else {
-        $passInput = (string)($_POST['password'] ?? '');
-        if (password_verify($passInput, ADMIN_PASS_HASH)) {
-            session_regenerate_id(true);
-            $_SESSION['is_admin'] = true;
-            $_SESSION['admin_fails'] = 0;
-            $_SESSION['admin_lock_until'] = 0;
-            header('Location: admin_stats.php');
-            exit;
-        } else {
-            $fails = ((int)($_SESSION['admin_fails'] ?? 0)) + 1;
-            $_SESSION['admin_fails'] = $fails;
-            if ($fails >= 5) {
-                $_SESSION['admin_lock_until'] = $now + 900; // 15-minute lockout
-                $errorMsg = 'Too many failed attempts. Locked for 15 minutes.';
-            } else {
-                $rem = 5 - $fails;
-                $errorMsg = "Incorrect password ({$rem} attempt(s) remaining).";
+        try {
+            $pdo = function_exists('get_db_connection') ? get_db_connection() : get_pdo();
+            $ipRaw = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+            $adminIpHash = hash_hmac('sha256', 'admin:' . $ipRaw, APP_SECRET_KEY);
+
+            $pdo->beginTransaction();
+            $rlStmt = $pdo->prepare('SELECT window_start, request_count FROM purr_rate_limits WHERE ip_hash = ? FOR UPDATE');
+            $rlStmt->execute([$adminIpHash]);
+            $rlRow = $rlStmt->fetch();
+
+            $ipLocked = false;
+            if ($rlRow && ($now - (int)$rlRow['window_start']) < 900 && (int)$rlRow['request_count'] >= 5) {
+                $ipLocked = true;
             }
+
+            if ($ipLocked) {
+                $pdo->rollBack();
+                password_verify($passInput, ADMIN_PASS_HASH); // Constant-time work
+                $errorMsg = 'Too many failed attempts from this network. Try again in 15 minutes.';
+            } elseif (password_verify($passInput, ADMIN_PASS_HASH)) {
+                // Clear IP & session failure counters on valid login
+                $pdo->prepare('DELETE FROM purr_rate_limits WHERE ip_hash = ?')->execute([$adminIpHash]);
+                $pdo->commit();
+
+                session_regenerate_id(true);
+                $_SESSION['is_admin'] = true;
+                $_SESSION['admin_last_active'] = $now;
+                $_SESSION['admin_ua_hash'] = $uaHash;
+                $_SESSION['admin_fails'] = 0;
+                $_SESSION['admin_lock_until'] = 0;
+                header('Location: admin_stats.php');
+                exit;
+            } else {
+                // Record failed attempt in both DB (IP-wide) and Session
+                if (!$rlRow || ($now - (int)$rlRow['window_start']) >= 900) {
+                    $pdo->prepare(
+                        'INSERT INTO purr_rate_limits (ip_hash, window_start, request_count) VALUES (?, ?, 1)
+                         ON DUPLICATE KEY UPDATE window_start = VALUES(window_start), request_count = 1'
+                    )->execute([$adminIpHash, $now]);
+                } else {
+                    $pdo->prepare('UPDATE purr_rate_limits SET request_count = request_count + 1 WHERE ip_hash = ?')
+                        ->execute([$adminIpHash]);
+                }
+                $pdo->commit();
+
+                $fails = ((int)($_SESSION['admin_fails'] ?? 0)) + 1;
+                $_SESSION['admin_fails'] = $fails;
+                if ($fails >= 5) {
+                    $_SESSION['admin_lock_until'] = $now + 900;
+                    $errorMsg = 'Too many failed attempts. Locked for 15 minutes.';
+                } else {
+                    $rem = 5 - $fails;
+                    $errorMsg = "Incorrect password ({$rem} attempt(s) remaining).";
+                }
+            }
+        } catch (Throwable $e) {
+            if (isset($pdo) && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $errorMsg = 'Authentication service temporarily unavailable.';
         }
     }
 }
@@ -100,7 +179,6 @@ if ($isLoggedIn) {
     try {
         $pdo = function_exists('get_db_connection') ? get_db_connection() : get_pdo();
 
-        // Overall summary KPIs
         $sumRow = $pdo->query(
             "SELECT
                 SUM(CASE WHEN action_type = 'play' THEN 1 ELSE 0 END) AS plays,
@@ -113,7 +191,6 @@ if ($isLoggedIn) {
         $totals['downloads'] = (int)($sumRow['downloads'] ?? 0);
         $totals['total_hours'] = round(((int)($sumRow['total_sec'] ?? 0)) / 3600, 1);
 
-        // Top Sound Mix Combinations
         $topMixes = $pdo->query(
             "SELECT mix_signature, play_count, download_count, (play_count + download_count) AS total_uses, last_used_at
              FROM purr_mix_stats
@@ -121,7 +198,6 @@ if ($isLoggedIn) {
              LIMIT 15"
         )->fetchAll();
 
-        // Top Durations
         $topDurations = $pdo->query(
             "SELECT duration_seconds, play_count, last_played_at
              FROM purr_duration_stats
@@ -129,7 +205,6 @@ if ($isLoggedIn) {
              LIMIT 15"
         )->fetchAll();
 
-        // 25 Most Recent Sessions
         $recentEvents = $pdo->query(
             "SELECT action_type, total_seconds, sound_mix, created_at
              FROM purr_play_events
@@ -188,7 +263,7 @@ if ($isLoggedIn) {
         <form method="post" action="admin_stats.php">
             <input type="hidden" name="action" value="login">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-            <input type="password" name="password" placeholder="Admin password" required autofocus>
+            <input type="password" name="password" maxlength="128" placeholder="Admin password" required autofocus>
             <button type="submit" class="btn">Sign In</button>
         </form>
     </div>
@@ -196,7 +271,7 @@ if ($isLoggedIn) {
     <header>
         <div>
             <h1>GeoHitch Sleep Analytics</h1>
-            <small style="color: var(--muted);">Live usage across plays &amp; offline WAV exports</small>
+            <small style="color: var(--muted);">Live usage across plays &amp; offline WAV exports (auto-locks after 30m idle)</small>
         </div>
         <form method="post" action="admin_stats.php">
             <input type="hidden" name="action" value="logout">

@@ -8,9 +8,12 @@ class SleepSoundEngine {
         this.masterGain = null;
         this.compressor = null;
         this.activeNodes = [];
+        this.bufferCache = new Map();
         this.isPlaying = false;
         this.stopTimeout = null;
+        this.cleanupTimeout = null;
     }
+
 
     /**
      * Catalog of all available sounds with plain-English descriptions,
@@ -749,19 +752,34 @@ class SleepSoundEngine {
                 lfo.stop(endTime);
                 createdSources.push(lfo);
             } else {
-                let buf = null;
-                if (sel.id === 'cat_purr') buf = this._createCatPurrBuffer(ctx);
-                else if (sel.id === 'ocean_waves') buf = this._createOceanWavesBuffer(ctx);
-                else if (sel.id === 'thunderstorm') {
-                    buf = this._createThunderstormBuffer(
-                        ctx,
-                        sel.rainIntensity ?? 65,
-                        sel.thunderIntensity ?? 60
-                    );
-                } else if (sel.id === 'brown_noise') buf = this._createBrownNoiseBuffer(ctx);
-                else if (sel.id === 'pink_noise') buf = this._createPinkNoiseBuffer(ctx);
-                else if (sel.id === 'box_fan') buf = this._createBoxFanBuffer(ctx);
-                else if (sel.id === 'hearth_fire') buf = this._createHearthFireBuffer(ctx);
+                const cacheKey = sel.id === 'thunderstorm'
+                    ? `${ctx.sampleRate}:thunderstorm:${sel.rainIntensity ?? 65}:${sel.thunderIntensity ?? 60}`
+                    : `${ctx.sampleRate}:${sel.id}`;
+
+                let buf = this.bufferCache.get(cacheKey) || null;
+                if (!buf) {
+                    if (sel.id === 'cat_purr') buf = this._createCatPurrBuffer(ctx);
+                    else if (sel.id === 'ocean_waves') buf = this._createOceanWavesBuffer(ctx);
+                    else if (sel.id === 'thunderstorm') {
+                        buf = this._createThunderstormBuffer(
+                            ctx,
+                            sel.rainIntensity ?? 65,
+                            sel.thunderIntensity ?? 60
+                        );
+                    } else if (sel.id === 'brown_noise') buf = this._createBrownNoiseBuffer(ctx);
+                    else if (sel.id === 'pink_noise') buf = this._createPinkNoiseBuffer(ctx);
+                    else if (sel.id === 'box_fan') buf = this._createBoxFanBuffer(ctx);
+                    else if (sel.id === 'hearth_fire') buf = this._createHearthFireBuffer(ctx);
+
+                    if (buf) {
+                        // Keep cache bounded to 20 buffers max
+                        if (this.bufferCache.size >= 20) {
+                            const firstKey = this.bufferCache.keys().next().value;
+                            this.bufferCache.delete(firstKey);
+                        }
+                        this.bufferCache.set(cacheKey, buf);
+                    }
+                }
 
                 if (buf) {
                     const src = ctx.createBufferSource();
@@ -773,6 +791,7 @@ class SleepSoundEngine {
                     createdSources.push(src);
                 }
             }
+
         }
 
         return { masterGain, compressor, createdSources };
@@ -798,6 +817,52 @@ class SleepSoundEngine {
             if (typeof onEndedCallback === 'function') onEndedCallback();
         }, totalSeconds * 1000 + 100);
     }
+
+    stop(immediate = false) {
+        if (this.stopTimeout) {
+            clearTimeout(this.stopTimeout);
+            this.stopTimeout = null;
+        }
+        if (this.cleanupTimeout) {
+            clearTimeout(this.cleanupTimeout);
+            this.cleanupTimeout = null;
+        }
+        if (!this.isPlaying || !this.ctx) {
+            this._cleanupNodes();
+            this.isPlaying = false;
+            return;
+        }
+
+        const now = this.ctx.currentTime;
+        if (!immediate && this.masterGain) {
+            try {
+                this.masterGain.gain.cancelScheduledValues(now);
+                this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+                this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
+            } catch (e) {}
+            const nodesToStop = this.activeNodes.slice();
+            this.activeNodes = [];
+            this.cleanupTimeout = setTimeout(() => {
+                for (const node of nodesToStop) {
+                    try { node.stop(); } catch (e) {}
+                    try { node.disconnect(); } catch (e) {}
+                }
+                this.cleanupTimeout = null;
+            }, 100);
+        } else {
+            this._cleanupNodes();
+        }
+        this.isPlaying = false;
+    }
+
+    _cleanupNodes() {
+        for (const node of this.activeNodes) {
+            try { node.stop(); } catch (e) {}
+            try { node.disconnect(); } catch (e) {}
+        }
+        this.activeNodes = [];
+    }
+
 
     stop(immediate = false) {
         if (this.stopTimeout) {
@@ -836,14 +901,20 @@ class SleepSoundEngine {
      * with embedded RIFF LIST/INFO metadata watermark tags.
      */
     async renderDownloadWav(selections, totalSeconds, onProgress) {
-        const exportRate = 16000; // 16 kHz mono keeps file footprint tiny (~1.9 MB/min)
-        const maxExportSeconds = 3600; // 1-hour max single file export to prevent mobile browser RAM exhaustion
+        const maxExportSeconds = 3600;
         const clampedSeconds = Math.min(totalSeconds, maxExportSeconds);
-        const totalFrames = Math.floor(exportRate * clampedSeconds);
 
         if (typeof onProgress === 'function') onProgress('Synthesizing audio mix...');
 
-        const offlineCtx = new OfflineAudioContext(1, totalFrames, exportRate);
+        let exportRate = 16000;
+        let offlineCtx;
+        try {
+            offlineCtx = new OfflineAudioContext(1, Math.floor(exportRate * clampedSeconds), exportRate);
+        } catch (e) {
+            exportRate = 22050;
+            offlineCtx = new OfflineAudioContext(1, Math.floor(exportRate * clampedSeconds), exportRate);
+        }
+
         this.buildMixGraph(offlineCtx, offlineCtx.destination, selections, clampedSeconds);
 
         const renderedBuffer = await offlineCtx.startRendering();
@@ -854,7 +925,7 @@ class SleepSoundEngine {
 
         const mixSummary = selections.map(s => {
             const meta = catalogMap.get(s.id);
-            const label = meta ? meta.name : s.id;
+            const label = (meta ? meta.name : s.id).replace(/[^\x20-\x7E]/g, '-');
             if (s.id === 'thunderstorm') {
                 return `${label} (${s.volume}%, Rain:${s.rainIntensity}%, Thunder:${s.thunderIntensity}%)`;
             }
@@ -866,12 +937,13 @@ class SleepSoundEngine {
             IART: 'GeoHitch Sleep Soundscape',
             IPRD: 'GeoHitch Sleep Mixer (geohitch.com)',
             ICRD: new Date().toISOString().slice(0, 10),
-            ISFT: 'GeoHitch WebAudio Synthesizer v1.2',
+            ISFT: 'GeoHitch WebAudio Synthesizer v1.3',
             ICMT: `Generated at https://geohitch.com | Duration: ${clampedSeconds}s | Mix: ${mixSummary}`
         };
 
         return this._encodeWavWithMetadata(channelData, exportRate, metadata);
     }
+
 
     /**
      * Encodes Float32 PCM samples into a 16-bit Mono WAV Blob with a standard RIFF LIST/INFO chunk

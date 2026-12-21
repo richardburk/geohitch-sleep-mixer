@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
@@ -25,11 +27,26 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+// 1. Strict Origin, Fetch-Site & Content-Type Checks
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 $host   = $_SERVER['HTTP_HOST'] ?? '';
 if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== $host) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'error' => 'Origin rejected']);
+    exit;
+}
+
+$fetchSite = $_SERVER['HTTP_SEC_FETCH_SITE'] ?? '';
+if ($fetchSite !== '' && $fetchSite !== 'same-origin') {
+    http_response_code(403);
+    echo json_encode(['ok' => false, 'error' => 'Cross-site request blocked']);
+    exit;
+}
+
+$contentType = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
+if (strpos($contentType, 'application/json') !== 0) {
+    http_response_code(415);
+    echo json_encode(['ok' => false, 'error' => 'Unsupported Media Type']);
     exit;
 }
 
@@ -47,6 +64,7 @@ if (!is_array($payload)) {
     exit;
 }
 
+// 2. Strict Top-Level Key Allowlist
 $allowedKeys = ['csrf_token', 'play_token', 'action_type', 'hours', 'minutes', 'seconds', 'selections'];
 if (array_diff(array_keys($payload), $allowedKeys) !== []) {
     http_response_code(400);
@@ -54,6 +72,7 @@ if (array_diff(array_keys($payload), $allowedKeys) !== []) {
     exit;
 }
 
+// 3. CSRF & Single-Use Play Token Verification
 if (empty($payload['csrf_token']) || !hash_equals($_SESSION['csrf_token'] ?? '', (string)$payload['csrf_token'])) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'error' => 'CSRF check failed']);
@@ -76,6 +95,7 @@ if (!isset($_SESSION['play_tokens'][$playToken]) || $_SESSION['play_tokens'][$pl
 }
 unset($_SESSION['play_tokens'][$playToken]);
 
+// 4. Per-Session Cooldown (2 seconds)
 if (isset($_SESSION['last_log_ts']) && ($now - (int)$_SESSION['last_log_ts']) < 2) {
     http_response_code(429);
     echo json_encode(['ok' => false, 'error' => 'Too many requests']);
@@ -83,6 +103,7 @@ if (isset($_SESSION['last_log_ts']) && ($now - (int)$_SESSION['last_log_ts']) < 
 }
 $_SESSION['last_log_ts'] = $now;
 
+// 5. Validate Action Type
 $actionType = (string)($payload['action_type'] ?? 'play');
 if (!in_array($actionType, ['play', 'download'], true)) {
     http_response_code(400);
@@ -90,6 +111,7 @@ if (!in_array($actionType, ['play', 'download'], true)) {
     exit;
 }
 
+// 6. Server-Side Cascading Duration Enforcement (unified with db.php)
 function parseStrictDigitInt($val): ?int {
     if (is_int($val)) {
         return ($val >= 0 && $val <= 86400) ? $val : null;
@@ -101,40 +123,49 @@ function parseStrictDigitInt($val): ?int {
     return null;
 }
 
-$h = parseStrictDigitInt($payload['hours'] ?? null);
-$m = parseStrictDigitInt($payload['minutes'] ?? null);
-$s = parseStrictDigitInt($payload['seconds'] ?? null);
-
-if ($h === null || $m === null || $s === null) {
+try {
+    if (function_exists('sanitize_and_validate_duration')) {
+        $dur = sanitize_and_validate_duration($payload['hours'] ?? null, $payload['minutes'] ?? null, $payload['seconds'] ?? null);
+        $h = $dur['hours'];
+        $m = $dur['minutes'];
+        $s = $dur['seconds'];
+        $totalSeconds = $dur['total_seconds'];
+    } else {
+        $h = parseStrictDigitInt($payload['hours'] ?? null);
+        $m = parseStrictDigitInt($payload['minutes'] ?? null);
+        $s = parseStrictDigitInt($payload['seconds'] ?? null);
+        if ($h === null || $m === null || $s === null) {
+            throw new InvalidArgumentException('Invalid duration values');
+        }
+        if ($h >= 24) {
+            $h = 24; $m = 0; $s = 0;
+        } elseif ($s > 59) {
+            $h = 0; $m = 0;
+            if ($s > 86400) $s = 86400;
+        } elseif ($m > 59) {
+            $h = 0;
+            if ($m > 1440) $m = 1440;
+            if ($m * 60 + $s > 86400) $s = 0;
+        }
+        $totalSeconds = ($h * 3600) + ($m * 60) + $s;
+        if ($totalSeconds < 1 || $totalSeconds > 86400) {
+            throw new InvalidArgumentException('Total duration out of bounds');
+        }
+    }
+} catch (InvalidArgumentException $e) {
     http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Invalid duration values']);
+    echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
     exit;
 }
 
-if ($s > 59) {
-    $h = 0; $m = 0;
-    if ($s > 86400) $s = 86400;
-} elseif ($m > 59) {
-    $h = 0;
-    if ($m > 1440) $m = 1440;
-    if ($m * 60 + $s > 86400) $s = 0;
-} elseif ($h >= 24) {
-    $h = 24; $m = 0; $s = 0;
-}
-
-$totalSeconds = ($h * 3600) + ($m * 60) + $s;
-if ($totalSeconds < 1 || $totalSeconds > 86400) {
-    http_response_code(400);
-    echo json_encode(['ok' => false, 'error' => 'Total duration out of bounds (1s - 86400s)']);
-    exit;
-}
-
+// 7. Validate Selected Sound Mix Against Strict Allowlist & Inner Key Rules
 $allowedSounds = [
     'cat_purr', 'ocean_waves', 'thunderstorm',
     'brown_noise', 'pink_noise', 'box_fan', 'hearth_fire',
     'freq_174', 'freq_285', 'freq_396', 'freq_417', 'freq_432',
     'freq_528', 'freq_639', 'freq_741', 'freq_852', 'freq_963'
 ];
+$allowedItemKeys = ['id', 'volume', 'rainIntensity', 'thunderIntensity'];
 
 $selections = $payload['selections'] ?? null;
 if (!is_array($selections) || count($selections) < 1 || count($selections) > 17) {
@@ -143,13 +174,19 @@ if (!is_array($selections) || count($selections) < 1 || count($selections) > 17)
     exit;
 }
 
-$cleanMix = [];
-$seenIds  = [];
+$cleanMix     = [];
+$seenIds      = [];
+$audibleCount = 0;
 
 foreach ($selections as $item) {
     if (!is_array($item) || empty($item['id']) || !is_string($item['id'])) {
         http_response_code(400);
         echo json_encode(['ok' => false, 'error' => 'Invalid sound item']);
+        exit;
+    }
+    if (array_diff(array_keys($item), $allowedItemKeys) !== []) {
+        http_response_code(400);
+        echo json_encode(['ok' => false, 'error' => 'Unexpected sound item property']);
         exit;
     }
     $id = $item['id'];
@@ -166,6 +203,9 @@ foreach ($selections as $item) {
         echo json_encode(['ok' => false, 'error' => 'Invalid volume percentage']);
         exit;
     }
+    if ($vol > 0) {
+        $audibleCount++;
+    }
 
     if ($id === 'thunderstorm') {
         $rain = parseStrictDigitInt($item['rainIntensity'] ?? 65);
@@ -181,14 +221,25 @@ foreach ($selections as $item) {
     }
 }
 
+if ($audibleCount < 1) {
+    http_response_code(400);
+    echo json_encode(['ok' => false, 'error' => 'At least one sound must have volume > 0%']);
+    exit;
+}
+
 ksort($cleanMix);
 $mixSignature = substr(implode('+', array_keys($cleanMix)), 0, 255);
 $soundMixFull = substr(implode('+', array_values($cleanMix)), 0, 512);
 
+// 8. Atomic Database Transaction with IP Rate-Limit Row Locking & Periodic Pruning
 try {
     $pdo = function_exists('get_db_connection') ? get_db_connection() : get_pdo();
     $ipRaw  = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
     $ipHash = hash_hmac('sha256', $ipRaw, APP_SECRET_KEY);
+
+    if (random_int(1, 50) === 1) {
+        $pdo->prepare('DELETE FROM purr_rate_limits WHERE window_start < ?')->execute([$now - 3600]);
+    }
 
     $pdo->beginTransaction();
 
@@ -249,3 +300,4 @@ try {
     http_response_code(500);
     echo json_encode(['ok' => false, 'error' => 'Database logging error']);
 }
+

@@ -1,5 +1,5 @@
 /**
- * GeoHitch Sleep Mixer UI Controller (Step 3)
+ * GeoHitch Sleep Mixer UI Controller (Hardened Edge-Case Release)
  * Handles sound selection, volume %, thunderstorm sub-sliders, study popups,
  * clipboard URL copying, cascading 24-hour duration validation, and WAV export.
  */
@@ -17,6 +17,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const statusText = document.getElementById('statusText');
     const filenameInput = document.getElementById('filenameInput');
     const downloadMixBtn = document.getElementById('downloadMixBtn');
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
+    const communityCountEl = document.getElementById('communityCount');
 
     // Popup Modal Elements
     const popupOverlay = document.getElementById('studyPopupOverlay');
@@ -31,47 +34,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let countdownTimer = null;
     let isPlaying = false;
+    let isExporting = false;
     let activePopupUrl = '';
     let userEditedFilename = false;
-
-    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
-    const communityCountEl = document.getElementById('communityCount');
-
-    async function logSessionEvent(actionType, h, m, s, selections) {
-        if (!csrfToken) return;
-        try {
-            const tokRes = await fetch('issue_token.php', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ csrf_token: csrfToken })
-            });
-            const tokData = await tokRes.json();
-            if (!tokData.ok || !tokData.play_token) return;
-
-            const logRes = await fetch('log_play.php', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    csrf_token: csrfToken,
-                    play_token: tokData.play_token,
-                    action_type: actionType,
-                    hours: h,
-                    minutes: m,
-                    seconds: s,
-                    selections
-                })
-            });
-            const logData = await logRes.json();
-            if (logData.ok && typeof logData.total_plays === 'number' && communityCountEl) {
-                communityCountEl.textContent = logData.total_plays.toLocaleString();
-            }
-        } catch (err) {
-            // Silently ignore telemetry errors so playback/download never breaks
-        }
-    }
+    let hoverTimer = null;
 
     // 1. Render Sound Catalog Grouped by Category
     const categories = ['Nature & Comfort', 'Wellness Sleep Noise', 'Healing Frequencies'];
@@ -112,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <span class="sound-name">${sound.name}</span>
                     </label>
                     <button type="button" class="info-btn" data-sound-id="${sound.id}" aria-label="Learn more about ${sound.name}">
-                        ? Info & Study
+                        ? Info &amp; Study
                     </button>
                 </div>
                 <p class="short-reason">${sound.shortReason}</p>
@@ -142,14 +108,15 @@ document.addEventListener('DOMContentLoaded', () => {
     catalogContainer.addEventListener('input', (e) => {
         if (e.target.classList.contains('vol-slider')) {
             const id = e.target.id.replace('vol_', '');
-            document.getElementById(`volVal_${id}`).textContent = `${e.target.value}%`;
+            const val = Number(e.target.value);
+            document.getElementById(`volVal_${id}`).textContent = `${val}%`;
             const card = e.target.closest('.sound-card');
             const chk = card.querySelector('.sound-check');
-            if (!chk.checked && Number(e.target.value) > 0) {
+            if (!chk.checked && val > 0) {
                 chk.checked = true;
                 card.classList.add('selected');
-                updateActionState();
             }
+            updateActionState();
         } else if (e.target.id.startsWith('rain_')) {
             const id = e.target.id.replace('rain_', '');
             document.getElementById(`rainVal_${id}`).textContent = `${e.target.value}%`;
@@ -159,10 +126,10 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    let hoverTimer = null;
     catalogContainer.addEventListener('mouseover', (e) => {
         const btn = e.target.closest('.info-btn');
         if (!btn) return;
+        if (hoverTimer) clearTimeout(hoverTimer);
         hoverTimer = setTimeout(() => openStudyPopup(btn.dataset.soundId), 350);
     });
     catalogContainer.addEventListener('mouseout', (e) => {
@@ -174,12 +141,15 @@ document.addEventListener('DOMContentLoaded', () => {
     catalogContainer.addEventListener('click', (e) => {
         const btn = e.target.closest('.info-btn');
         if (btn) {
-            if (hoverTimer) clearTimeout(hoverTimer);
             openStudyPopup(btn.dataset.soundId);
         }
     });
 
     function openStudyPopup(soundId) {
+        if (hoverTimer) {
+            clearTimeout(hoverTimer);
+            hoverTimer = null;
+        }
         const sound = catalog.find(s => s.id === soundId);
         if (!sound) return;
 
@@ -193,6 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         popupOverlay.classList.add('open');
         popupOverlay.setAttribute('aria-hidden', 'false');
+        closePopupBtn.focus();
     }
 
     function closeStudyPopup() {
@@ -227,6 +198,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // 3. Filename Helpers & Cascading 3-Field Duration Rules (Max 24 Hours = 86,400s)
     filenameInput.addEventListener('input', () => {
         userEditedFilename = filenameInput.value.trim().length > 0;
+        if (!userEditedFilename) {
+            updateActionState();
+        }
     });
 
     function buildDefaultFilename(mix, totalSeconds) {
@@ -244,7 +218,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? `${Math.round(totalSeconds / 60)}m`
                 : `${totalSeconds}s`;
         const full = `geohitch-${slug}-${durTag}`;
-        // Keep safely under 200 chars for Windows/macOS/iOS filesystem compatibility
         return full.length > 200 ? `geohitch-${slug.slice(0, 180)}-${durTag}` : full;
     }
 
@@ -264,7 +237,11 @@ document.addEventListener('DOMContentLoaded', () => {
         let m = sanitizeInt(minsInput);
         let s = sanitizeInt(secsInput);
 
-        if (changedField === 'seconds' && s > 59) {
+        if (changedField === 'hours' && h >= 24) {
+            h = 24;
+            m = 0;
+            s = 0;
+        } else if (changedField === 'seconds' && s > 59) {
             h = 0;
             m = 0;
             if (s > 86400) s = 86400;
@@ -272,10 +249,6 @@ document.addEventListener('DOMContentLoaded', () => {
             h = 0;
             if (m > 1440) m = 1440;
             if (m * 60 + s > 86400) s = 0;
-        } else if (changedField === 'hours' && h >= 24) {
-            h = 24;
-            m = 0;
-            s = 0;
         }
 
         if (h * 3600 + m * 60 + s > 86400) {
@@ -340,19 +313,56 @@ document.addEventListener('DOMContentLoaded', () => {
                            + (parseInt(minsInput.value, 10) || 0) * 60
                            + (parseInt(secsInput.value, 10) || 0);
         const mix = getSelectedMix();
-        const valid = totalSeconds > 0 && mix.length > 0;
+        const audibleCount = mix.filter(m => m.volume > 0).length;
+        const valid = totalSeconds > 0 && audibleCount > 0;
 
-        togglePlayBtn.disabled = !isPlaying && !valid;
-        downloadMixBtn.disabled = !valid;
+        togglePlayBtn.disabled = isExporting || (!isPlaying && !valid);
+        downloadMixBtn.disabled = isExporting || !valid;
 
         if (!userEditedFilename) {
             filenameInput.value = buildDefaultFilename(mix, totalSeconds);
         }
 
-        if (!isPlaying) {
+        if (!isPlaying && !isExporting) {
             if (mix.length === 0) statusText.textContent = 'Check at least one sound below to begin.';
+            else if (audibleCount === 0) statusText.textContent = 'Increase at least one checked sound above 0%.';
             else if (totalSeconds <= 0) statusText.textContent = 'Enter a duration greater than 0 seconds.';
-            else statusText.textContent = `Ready to play ${mix.length} sound${mix.length > 1 ? 's' : ''}.`;
+            else statusText.textContent = `Ready to play ${audibleCount} sound${audibleCount > 1 ? 's' : ''}.`;
+        }
+    }
+
+    async function logSessionEvent(actionType, h, m, s, selections) {
+        if (!csrfToken) return;
+        try {
+            const tokRes = await fetch('issue_token.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ csrf_token: csrfToken })
+            });
+            const tokData = await tokRes.json();
+            if (!tokData.ok || !tokData.play_token) return;
+
+            const logRes = await fetch('log_play.php', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    csrf_token: csrfToken,
+                    play_token: tokData.play_token,
+                    action_type: actionType,
+                    hours: h,
+                    minutes: m,
+                    seconds: s,
+                    selections
+                })
+            });
+            const logData = await logRes.json();
+            if (logData.ok && typeof logData.total_plays === 'number' && communityCountEl) {
+                communityCountEl.textContent = logData.total_plays.toLocaleString();
+            }
+        } catch (err) {
+            // Silently ignore telemetry errors so playback/download never breaks
         }
     }
 
@@ -378,7 +388,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const totalSeconds = enforceDurationRules('play');
         const selections = getSelectedMix();
-        if (totalSeconds <= 0 || selections.length === 0) return;
+        const audibleCount = selections.filter(m => m.volume > 0).length;
+        if (totalSeconds <= 0 || audibleCount === 0) return;
 
         togglePlayBtn.disabled = true;
         statusText.textContent = 'Preparing your custom soundscape...';
@@ -388,34 +399,43 @@ document.addEventListener('DOMContentLoaded', () => {
         await engine.play(selections, totalSeconds, () => stopPlayback(true));
 
         isPlaying = true;
-        logSessionEvent('play', parseInt(hoursInput.value, 10), parseInt(minsInput.value, 10), parseInt(secsInput.value, 10), selections);
-
         togglePlayBtn.disabled = false;
         togglePlayBtn.textContent = 'Stop Sound Mix';
         togglePlayBtn.classList.add('playing');
 
+        logSessionEvent(
+            'play',
+            parseInt(hoursInput.value, 10),
+            parseInt(minsInput.value, 10),
+            parseInt(secsInput.value, 10),
+            selections
+        );
+
         const endTs = Date.now() + totalSeconds * 1000;
-        statusText.textContent = `Playing ${selections.length} sound(s)... ${formatDuration(totalSeconds)} left`;
+        statusText.textContent = `Playing ${audibleCount} sound(s)... ${formatDuration(totalSeconds)} left`;
 
         countdownTimer = setInterval(() => {
             const rem = Math.ceil((endTs - Date.now()) / 1000);
             if (rem <= 0) {
                 stopPlayback(true);
             } else {
-                statusText.textContent = `Playing ${selections.length} sound(s)... ${formatDuration(rem)} left`;
+                statusText.textContent = `Playing ${audibleCount} sound(s)... ${formatDuration(rem)} left`;
             }
         }, 250);
     });
 
     // 5. Offline Mix Download with Embedded Metadata
     downloadMixBtn.addEventListener('click', async () => {
+        if (isExporting) return;
+
         const totalSeconds = enforceDurationRules('download');
         const selections = getSelectedMix();
-        if (totalSeconds <= 0 || selections.length === 0) return;
+        const audibleCount = selections.filter(m => m.volume > 0).length;
+        if (totalSeconds <= 0 || audibleCount === 0) return;
 
         const safeName = sanitizeFilename(filenameInput.value) + '.wav';
-        downloadMixBtn.disabled = true;
-        togglePlayBtn.disabled = true;
+        isExporting = true;
+        updateActionState();
 
         try {
             const wavBlob = await engine.renderDownloadWav(selections, totalSeconds, (msg) => {
@@ -428,10 +448,16 @@ document.addEventListener('DOMContentLoaded', () => {
             a.download = safeName;
             document.body.appendChild(a);
             a.click();
-            logSessionEvent('download', parseInt(hoursInput.value, 10), parseInt(minsInput.value, 10), parseInt(secsInput.value, 10), selections);
-
             document.body.removeChild(a);
             setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+            logSessionEvent(
+                'download',
+                parseInt(hoursInput.value, 10),
+                parseInt(minsInput.value, 10),
+                parseInt(secsInput.value, 10),
+                selections
+            );
 
             statusText.textContent = totalSeconds > 3600
                 ? `Downloaded ${safeName} (capped at 60 min for device memory safety).`
@@ -439,7 +465,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (err) {
             statusText.textContent = 'Error creating download file. Try a shorter duration.';
         } finally {
-            downloadMixBtn.disabled = false;
+            isExporting = false;
             updateActionState();
         }
     });
