@@ -72,7 +72,7 @@ if (file_exists(__DIR__ . '/db.php')) {
             color: #fff; text-align: center; padding: 14px 20px;
             font-weight: 600; font-size: 1.05rem; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
         }
-        .wrapper { max-width: 820px; margin: 24px auto; padding: 0 16px; }
+        .wrapper { max-width: 1120px; margin: 24px auto; padding: 0 16px; }
         .control-panel {
             background: var(--card); border: 1px solid var(--border);
             border-radius: 16px; padding: 24px; margin-bottom: 28px;
@@ -104,50 +104,134 @@ if (file_exists(__DIR__ . '/db.php')) {
         .status { text-align: center; margin-top: 12px; color: var(--muted); font-size: 0.95rem; }
         .community-badge { text-align: center; margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
 
-        /* Sound Catalog */
-        .sound-section { margin-bottom: 28px; }
-        .section-title { font-size: 1.2rem; color: var(--accent); margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-        .sound-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
-        .sound-card {
-            background: var(--card); border: 1px solid var(--border);
-            border-radius: 12px; padding: 16px; transition: border-color 0.2s, background 0.2s;
+        /* Sound Catalog: Master-Detail Layout */
+        .catalog-layout {
+            display: grid;
+            grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+            gap: 20px;
+            align-items: start;
         }
-        .sound-card.selected { background: var(--card-selected); border-color: var(--accent); }
-        .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
-        .checkbox-label { display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 700; font-size: 1.02rem; }
-        .checkbox-label input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
-        .info-btn {
-            background: rgba(56, 189, 248, 0.14); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
-            padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; white-space: nowrap;
+        .sound-list-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            max-height: 620px;
+            overflow-y: auto;
+            box-shadow: 0 16px 32px rgba(0,0,0,0.28);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
         }
-        .info-btn:hover { background: var(--accent); color: #0b1120; }
-        .short-reason { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; }
+        .sound-section { margin-bottom: 0; }
+        .section-title {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #121b2c;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--accent);
+            padding: 10px 14px;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+        }
+        .sound-section:first-child .section-title { border-top: none; }
+        .sound-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            border-left: 3px solid transparent;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+        .sound-row:last-child { border-bottom: none; }
+        .sound-row:hover { background: rgba(255, 255, 255, 0.05); }
+        .sound-row.selected { background: var(--card-selected); }
+        .sound-row.active {
+            border-left-color: var(--accent);
+            background: rgba(56, 189, 248, 0.14);
+        }
+        .sound-row.selected.active {
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0.2), var(--card-selected));
+            border-left-color: var(--accent);
+        }
+        .sound-row input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+        .sound-row .sound-name {
+            flex: 1;
+            background: none;
+            border: none;
+            padding: 0;
+            text-align: left;
+            font-size: 0.94rem;
+            font-weight: 500;
+            color: var(--text);
+            line-height: 1.35;
+            cursor: pointer;
+        }
+        .sound-row .sound-name:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 3px;
+            border-radius: 4px;
+        }
+        .sound-row.selected .sound-name { font-weight: 600; }
+        .sound-row.active .sound-name { color: #fff; font-weight: 700; }
+
+        /* Sound Detail Panel */
+        .sound-detail-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 16px 32px rgba(0,0,0,0.28);
+            position: sticky;
+            top: 20px;
+        }
+        .detail-cat {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--accent);
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .detail-title {
+            font-size: 1.4rem;
+            margin-bottom: 8px;
+            color: var(--text);
+        }
+        .short-reason { color: var(--muted); font-size: 0.96rem; margin-bottom: 14px; }
+        .detail-desc { color: #e2e8f0; font-size: 0.95rem; line-height: 1.6; margin-bottom: 20px; }
+        .detail-controls {
+            background: rgba(11, 17, 32, 0.55);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        .sound-controls-pane { display: none; }
+        .sound-controls-pane.active { display: block; }
         .slider-row { margin-top: 8px; }
-        .slider-row label { display: block; font-size: 0.85rem; color: var(--text); margin-bottom: 4px; }
+        .slider-row:first-child { margin-top: 0; }
+        .slider-row label { display: block; font-size: 0.88rem; color: var(--text); margin-bottom: 6px; }
         .rec-tag { color: var(--muted); font-size: 0.8rem; }
         input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
         .sub-controls {
-            margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.15);
+            margin-top: 14px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.15);
             display: none;
         }
-        .sound-card.selected .sub-controls { display: block; }
+        .sound-controls-pane.selected .sub-controls { display: block; }
 
-        /* Study Info Modal Popup */
-        .popup-overlay {
-            position: fixed; inset: 0; background: rgba(0,0,0,0.72);
-            display: none; align-items: center; justify-content: center; padding: 16px; z-index: 1000;
-        }
-        .popup-overlay.open { display: flex; }
-        .popup-box {
-            background: #1e293b; border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 16px; max-width: 500px; width: 100%; padding: 24px;
-            box-shadow: 0 24px 48px rgba(0,0,0,0.6);
-        }
-        .popup-cat { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--accent); font-weight: 700; }
-        .popup-box h3 { font-size: 1.35rem; margin: 4px 0 12px; }
-        .popup-box p { color: #e2e8f0; font-size: 0.95rem; margin-bottom: 16px; }
-        .study-card { background: #0f172a; padding: 14px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 16px; }
-        .study-card small { display: block; color: var(--muted); margin-bottom: 8px; }
+        /* Study Reference Card */
+        .study-card { background: #0f172a; padding: 14px; border-radius: 10px; border: 1px solid var(--border); }
+        .study-card small { display: block; color: var(--muted); margin-bottom: 8px; font-size: 0.85rem; }
         .copy-url-btn {
             width: 100%; text-align: left; background: rgba(56, 189, 248, 0.12);
             border: 1px solid var(--accent); color: var(--text); padding: 10px 12px;
@@ -155,14 +239,16 @@ if (file_exists(__DIR__ . '/db.php')) {
             display: flex; justify-content: space-between; align-items: center; gap: 8px;
         }
         .copy-url-btn:hover { background: rgba(56, 189, 248, 0.24); }
-        .copy-badge { background: var(--accent); color: #0b1120; padding: 3px 8px; border-radius: 5px; font-family: sans-serif; font-weight: 700; font-size: 0.78rem; }
+        #copyUrlText { overflow-wrap: anywhere; word-break: break-word; }
+        .copy-badge { background: var(--accent); color: #0b1120; padding: 3px 8px; border-radius: 5px; font-family: sans-serif; font-weight: 700; font-size: 0.78rem; flex-shrink: 0; }
         .copy-toast { color: var(--success); font-size: 0.85rem; margin-top: 8px; font-weight: 600; display: none; }
         .copy-toast.visible { display: block; }
-        .close-popup-btn {
-            width: 100%; padding: 12px; border: none; border-radius: 10px;
-            background: rgba(255,255,255,0.12); color: #fff; font-weight: 700; cursor: pointer;
+
+        @media (max-width: 820px) {
+            .catalog-layout { grid-template-columns: 1fr; }
+            .sound-list-panel { max-height: 320px; }
+            .sound-detail-panel { position: static; padding: 20px; }
         }
-        .close-popup-btn:hover { background: rgba(255,255,255,0.2); }
 
 
         .download-box {
@@ -241,26 +327,9 @@ if (file_exists(__DIR__ . '/db.php')) {
         <div id="soundCatalog"></div>
     </div>
 
-    <!-- Hover / Tap Information & Copyable Study Link Popup -->
-    <div id="studyPopupOverlay" class="popup-overlay" aria-hidden="true">
-        <div class="popup-box" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
-            <div id="popupCategory" class="popup-cat"></div>
-            <h3 id="popupTitle"></h3>
-            <p id="popupDesc"></p>
-            <div class="study-card">
-                <small id="popupStudyTitle"></small>
-                <button type="button" id="copyUrlBtn" class="copy-url-btn" title="Click to copy link to clipboard">
-                    <span id="copyUrlText"></span>
-                    <span class="copy-badge">Copy URL</span>
-                </button>
-                <div id="copyToast" class="copy-toast"></div>
-            </div>
-            <button type="button" id="closePopupBtn" class="close-popup-btn">Close</button>
-        </div>
-    </div>
-
     <script src="sound_engine.js"></script>
     <script src="mixer_ui.js"></script>
 </body>
 </html>
+
 

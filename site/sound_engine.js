@@ -28,9 +28,9 @@ class SleepSoundEngine {
                 defaultChecked: true,
                 defaultVolume: 75,
                 shortReason: 'Soft, rhythmic purring that feels like a sleepy cat beside you.',
-                longDescription: 'A gentle, low-pitched purr cycling with slow, relaxed breathing (~2.9 seconds per breath). Rhythmic low-frequency vibrations help calm a busy mind and lower stress before sleep. Suggested volume: 70%–85% as your main cozy sound, or 40%–50% under rain.',
-                studyTitle: 'Effects of rhythmic sensory stimulation & low-frequency vibration on relaxation (NIH / PubMed)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'A gentle, low-pitched purr cycling with slow, relaxed breathing (~2.9 seconds per breath). Rhythmic low-frequency vibrations help calm a busy mind and lower stress before sleep. Suggested volume: 70%â€“85% as your main cozy sound, or 40%â€“50% under rain.',
+                studyTitle: 'Weak closed-loop vibrational stimulation improves slow-wave sleep depth & parasympathetic tone (Sleep, 2021 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/33367712/'
             },
             {
                 id: 'ocean_waves',
@@ -39,9 +39,9 @@ class SleepSoundEngine {
                 defaultChecked: false,
                 defaultVolume: 55,
                 shortReason: 'Slow, rolling beach waves that rise and fall gently.',
-                longDescription: 'Steady surf waves wash over the shore every 8 to 11 seconds. Slow, predictable nature sounds help slow your breathing and mask sudden nighttime noises like traffic or footsteps. Suggested volume: 50%–65% on its own, or 35%–45% mixed with Cat Purr.',
-                studyTitle: 'Natural sounds reduce sympathetic nervous system stress response (Scientific Reports / NIH)',
-                studyUrl: 'https://nature.com'
+                longDescription: 'Steady surf waves wash over the shore every 8 to 11 seconds. Slow, predictable nature sounds help slow your breathing and mask sudden nighttime noises like traffic or footsteps. Suggested volume: 50%â€“65% on its own, or 35%â€“45% mixed with Cat Purr.',
+                studyTitle: 'Naturalistic vs. artificial sounds: parasympathetic activation & stress recovery (Scientific Reports, 2017 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/28345604/'
             },
             {
                 id: 'thunderstorm',
@@ -53,9 +53,9 @@ class SleepSoundEngine {
                 defaultRainIntensity: 65,
                 defaultThunderIntensity: 60,
                 shortReason: 'Cozy rain tapping on a tin roof with distant rolling thunder.',
-                longDescription: 'Combines steady rain drops hitting a resonant metal roof with deep, rolling thunder in the distance. You can adjust the rain and thunder separately to create anything from a light drizzle to a heavy storm. Suggested volume: 55%–75%.',
-                studyTitle: 'Acoustic masking and sleep quality improvement with nature sounds (Journal of Caring Sciences / NIH)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'Combines steady rain drops hitting a resonant metal roof with deep, rolling thunder in the distance. You can adjust the rain and thunder separately to create anything from a light drizzle to a heavy storm. Suggested volume: 55%â€“75%.',
+                studyTitle: 'Stress recovery during exposure to nature sound vs. environmental noise (Int. J. Environ. Res. Public Health, 2010 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/20617017/'
             },
             {
                 id: 'brown_noise',
@@ -64,9 +64,9 @@ class SleepSoundEngine {
                 defaultChecked: false,
                 defaultVolume: 50,
                 shortReason: 'Deep, heavy bass rumble like a distant waterfall or strong river.',
-                longDescription: 'Brown noise lowers high-pitched hiss and boosts warm, deep bass tones. Many people who find static too sharp prefer brown noise to quiet racing thoughts and block low rumbling noises. Suggested volume: 45%–60%.',
-                studyTitle: 'Broadband sound administration and sleep onset latency (Sleep Medicine Reviews / NIH)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'Brown noise lowers high-pitched hiss and boosts warm, deep bass tones. Many people who find static too sharp prefer brown noise to quiet racing thoughts and block low rumbling noises. Suggested volume: 45%â€“60%.',
+                studyTitle: 'Broadband sound administration improves sleep onset latency in transient insomnia (Frontiers in Neurology, 2017 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/29312136/'
             },
             {
                 id: 'pink_noise',
@@ -75,9 +75,9 @@ class SleepSoundEngine {
                 defaultChecked: false,
                 defaultVolume: 45,
                 shortReason: 'Balanced, gentle rainfall sound shown to support deeper sleep.',
-                longDescription: 'Pink noise balances bass and treble just like steady leaves rustling or soft rain. Sleep studies show gentle pink noise can help stabilize brain waves during deep sleep. Suggested volume: 40%–55%.',
-                studyTitle: 'Acoustic stimulation during sleep enhances slow-wave activity and memory (Frontiers in Human Neuroscience / NIH)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'Pink noise balances bass and treble just like steady leaves rustling or soft rain. Sleep studies show gentle pink noise can help stabilize brain waves during deep sleep. Suggested volume: 40%â€“55%.',
+                studyTitle: 'Acoustic pink-noise stimulation during sleep enhances slow-wave activity & memory (Frontiers in Human Neuroscience, 2017 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/28337134/'
             },
             {
                 id: 'box_fan',
@@ -86,9 +86,9 @@ class SleepSoundEngine {
                 defaultChecked: false,
                 defaultVolume: 45,
                 shortReason: 'Familiar, steady bedroom fan airflow and gentle motor hum.',
-                longDescription: 'Recreates the comforting, uninterrupted hum of a classic bedroom box fan. Great for travelers who miss their home fan when sleeping in quiet or unfamiliar hotel rooms. Suggested volume: 40%–55%.',
-                studyTitle: 'Environmental noise masking in unfamiliar sleep settings (Journal of Clinical Sleep Medicine / NIH)',
-                studyUrl: 'https://aasm.org'
+                longDescription: 'Recreates the comforting, uninterrupted hum of a classic bedroom box fan. Great for travelers who miss their home fan when sleeping in quiet or unfamiliar hotel rooms. Suggested volume: 40%â€“55%.',
+                studyTitle: 'Effects of continuous masking noise on sleep in high-noise bedroom environments (Sleep Medicine, 2021 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/34049045/'
             },
             {
                 id: 'hearth_fire',
@@ -97,130 +97,130 @@ class SleepSoundEngine {
                 defaultChecked: false,
                 defaultVolume: 55,
                 shortReason: 'Cozy fireplace warmth with gentle, crisp wood crackles.',
-                longDescription: 'A low, warm fire bed paired with crisp, natural wood pops—without harsh static hiss. Creates a safe, cozy cabin feeling that helps your body wind down before bed. Suggested volume: 45%–65%.',
-                studyTitle: 'Hearth and firelight relaxation effects on blood pressure and calm (Evolutionary Psychology)',
-                studyUrl: 'https://sagepub.com'
+                longDescription: 'A low, warm fire bed paired with crisp, natural wood popsâ€”without harsh static hiss. Creates a safe, cozy cabin feeling that helps your body wind down before bed. Suggested volume: 45%â€“65%.',
+                studyTitle: 'Hearth and campfire influences on arterial blood pressure & fireside relaxation (Evolutionary Psychology, 2014 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/25387270/'
             },
             // --- 10 Healing / Solfeggio Frequencies ---
             {
                 id: 'freq_174',
                 category: 'Healing Frequencies',
-                name: '174 Hz — Body Comfort & Tension Ease',
+                name: '174 Hz â€” Body Comfort & Tension Ease',
                 freq: 174,
                 defaultChecked: false,
                 defaultVolume: 30,
                 shortReason: 'Deep, warm wave used to help tired muscles let go of tension.',
-                longDescription: 'The lowest of the traditional wellness tones, 174 Hz swells gently in and out to create a grounding, calming wave. Includes subtle warm overtones so you can hear it clearly even on laptop or phone speakers. Suggested volume: 20%–35%.',
-                studyTitle: 'Effects of low-frequency sound stimulation on pain and relaxation (Pain Research & Management / NIH)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'The lowest of the traditional wellness tones, 174 Hz swells gently in and out to create a grounding, calming wave. Includes subtle warm overtones so you can hear it clearly even on laptop or phone speakers. Suggested volume: 20%â€“35%.',
+                studyTitle: 'The effect of low-frequency sound stimulation on pain, sleep, and relaxation (Pain Research & Management, 2015 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/25545161/'
             },
             {
                 id: 'freq_285',
                 category: 'Healing Frequencies',
-                name: '285 Hz — Deep Rest & Renewal',
+                name: '285 Hz â€” Deep Rest & Renewal',
                 freq: 285,
                 defaultChecked: false,
                 defaultVolume: 25,
                 shortReason: 'Warm, soothing wave used in sound baths for physical rest.',
-                longDescription: 'A low, steady harmonic wave that rises and falls smoothly during evening rest to help your body feel settled and restored. Suggested volume: 15%–30%.',
-                studyTitle: 'Physiological effects of singing bowl and low-frequency sound meditation (Journal of Evidence-Based Integrative Medicine / NIH)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'A low, steady harmonic wave that rises and falls smoothly during evening rest to help your body feel settled and restored. Suggested volume: 15%â€“30%.',
+                studyTitle: 'Effects of singing bowl sound meditation on mood, tension, and fatigue (J. Evidence-Based Complementary & Alternative Medicine, 2017 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/27694559/'
             },
             {
                 id: 'freq_396',
                 category: 'Healing Frequencies',
-                name: '396 Hz — Letting Go of Worry',
+                name: '396 Hz â€” Letting Go of Worry',
                 freq: 396,
                 defaultChecked: false,
                 defaultVolume: 22,
                 shortReason: 'Grounding wave chosen to quiet bedtime stress and overthinking.',
-                longDescription: 'A warm mid-low wave used in sound therapy to ease heavy feelings and help you release the stress of a long day. Suggested volume: 15%–25%.',
-                studyTitle: 'Music and acoustic frequency interventions for anxiety reduction (Frontiers in Psychology / NIH)',
-                studyUrl: 'https://frontiersin.org'
+                longDescription: 'A warm mid-low wave used in sound therapy to ease heavy feelings and help you release the stress of a long day. Suggested volume: 15%â€“25%.',
+                studyTitle: 'Effect of sleep ambient music on bedtime anxiety, mood, and sleep quality (Frontiers in Psychology, 2023 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/37484105/'
             },
             {
                 id: 'freq_417',
                 category: 'Healing Frequencies',
-                name: '417 Hz — Fresh Reset & Calm',
+                name: '417 Hz â€” Fresh Reset & Calm',
                 freq: 417,
                 defaultChecked: false,
                 defaultVolume: 22,
                 shortReason: 'Gentle, rolling wave to clear mental clutter before sleep.',
-                longDescription: 'Used in relaxation routines to help transition from a busy workday into quiet nighttime rest. Suggested volume: 15%–25%.',
-                studyTitle: 'Autonomic nervous system response to calming acoustic tones (International Journal of Environmental Research / NIH)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'Used in relaxation routines to help transition from a busy workday into quiet nighttime rest. Suggested volume: 15%â€“25%.',
+                studyTitle: 'Effects of sound interventions on mental stress & autonomic responses: scoping review (JMIR Mental Health, 2025 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/40127440/'
             },
             {
                 id: 'freq_432',
                 category: 'Healing Frequencies',
-                name: '432 Hz — Natural Deep Calm',
+                name: '432 Hz â€” Natural Deep Calm',
                 freq: 432,
                 defaultChecked: false,
                 defaultVolume: 25,
                 shortReason: 'Warm, natural tuning shown to slow heart rate and encourage sleep.',
-                longDescription: 'Often called "natural tuning," 432 Hz is slightly warmer than standard concert pitch and has been studied for helping lower heart rate before sleep. Suggested volume: 15%–30%.',
-                studyTitle: 'Music tuned to 432 Hz versus 440 Hz reduces heart rate and promotes sleepiness (Explore / PubMed)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'Often called "natural tuning," 432 Hz is slightly warmer than standard concert pitch and has been studied for helping lower heart rate before sleep. Suggested volume: 15%â€“30%.',
+                studyTitle: 'Music tuned to 432 Hz vs. 440 Hz reduces mean heart rate: double-blind crossover pilot study (Explore, 2019 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/31031095/'
             },
             {
                 id: 'freq_528',
                 category: 'Healing Frequencies',
-                name: '528 Hz — Peace & Stress Relief',
+                name: '528 Hz â€” Peace & Stress Relief',
                 freq: 528,
                 defaultChecked: false,
                 defaultVolume: 20,
                 shortReason: 'Bright, peaceful wave studied for lowering stress hormones.',
-                longDescription: 'One of the most studied wellness frequencies, 528 Hz has been shown in small clinical trials to lower cortisol (stress hormone) levels after just minutes of listening. Suggested volume: 12%–25%.',
-                studyTitle: 'Effect of 528 Hz sound wave on endocrine and autonomic nervous system stress markers (Journal of Addiction Research & Therapy / NIH)',
-                studyUrl: 'https://omicsonline.org'
+                longDescription: 'One of the most studied wellness frequencies, 528 Hz has been shown in small clinical trials to lower cortisol (stress hormone) levels after just minutes of listening. Suggested volume: 12%â€“25%.',
+                studyTitle: 'Sound-based meditation using 528 Hz audio reduces anxiety & salivary cortisol: RCT (Cureus, 2026 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/42694510/'
             },
             {
                 id: 'freq_639',
                 category: 'Healing Frequencies',
-                name: '639 Hz — Emotional Balance & Warmth',
+                name: '639 Hz â€” Emotional Balance & Warmth',
                 freq: 639,
                 defaultChecked: false,
                 defaultVolume: 18,
                 shortReason: 'Soft, comforting chime-like wave for peaceful mood balance.',
-                longDescription: 'A higher, gentle tone associated with emotional comfort and harmony. Best kept at a low percentage blended with rain or ocean waves. Suggested volume: 10%–22%.',
-                studyTitle: 'Auditory stimulation and emotional regulation during rest (Frontiers in Neuroscience / NIH)',
-                studyUrl: 'https://frontiersin.org'
+                longDescription: 'A higher, gentle tone associated with emotional comfort and harmony. Best kept at a low percentage blended with rain or ocean waves. Suggested volume: 10%â€“22%.',
+                studyTitle: 'Slow-wave brain-wave music stimulation improves restorative sleep quality: EEG study (Frontiers in Neuroscience, 2020 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/32116514/'
             },
             {
                 id: 'freq_741',
                 category: 'Healing Frequencies',
-                name: '741 Hz — Mental Clarity & Quiet Mind',
+                name: '741 Hz â€” Mental Clarity & Quiet Mind',
                 freq: 741,
                 defaultChecked: false,
                 defaultVolume: 15,
                 shortReason: 'Light, clear wave used to settle racing thoughts.',
-                longDescription: 'A crisp upper-mid tone used in mindfulness practices to help quiet mental chatter. Because higher frequencies carry easily, keep the volume low. Suggested volume: 10%–20%.',
-                studyTitle: 'Effects of pure-tone auditory mindfulness on cognitive arousal (Mindfulness / PubMed)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'A crisp upper-mid tone used in mindfulness practices to help quiet mental chatter. Because higher frequencies carry easily, keep the volume low. Suggested volume: 10%â€“20%.',
+                studyTitle: 'Mindfulness meditation and sleep quality: systematic review & meta-analysis of RCTs (Annals of the NY Academy of Sciences, 2019 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/30575050/'
             },
             {
                 id: 'freq_852',
                 category: 'Healing Frequencies',
-                name: '852 Hz — Deep Inner Calm',
+                name: '852 Hz â€” Deep Inner Calm',
                 freq: 852,
                 defaultChecked: false,
                 defaultVolume: 15,
                 shortReason: 'Airy, peaceful wave for deep meditation and quiet rest.',
-                longDescription: 'A high, delicate tone often used at the end of guided meditation to encourage stillness. Suggested volume: 10%–18%.',
-                studyTitle: 'Meditation soundscapes and brainwave synchronization (NeuroReport / PubMed)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'A high, delicate tone often used at the end of guided meditation to encourage stillness. Suggested volume: 10%â€“18%.',
+                studyTitle: 'Alpha and theta brainwave oscillations across progressive levels of meditation depth (Neuroscience of Consciousness, 2021 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/34858638/'
             },
             {
                 id: 'freq_963',
                 category: 'Healing Frequencies',
-                name: '963 Hz — Quiet Stillness',
+                name: '963 Hz â€” Quiet Stillness',
                 freq: 963,
                 defaultChecked: false,
                 defaultVolume: 12,
                 shortReason: 'Subtle, crystalline wave for peaceful background stillness.',
-                longDescription: 'The highest traditional wellness tone. A very faint layer adds a gentle shimmer above deep sounds like Brown Noise or Ocean Waves. Suggested volume: 8%–15%.',
-                studyTitle: 'High-frequency harmonic overtones and perceived relaxation (Journal of Alternative & Complementary Medicine / PubMed)',
-                studyUrl: 'https://nih.gov'
+                longDescription: 'The highest traditional wellness tone. A very faint layer adds a gentle shimmer above deep sounds like Brown Noise or Ocean Waves. Suggested volume: 8%â€“15%.',
+                studyTitle: 'Quantitative EEG study of meditation and acoustic frequency entrainment (J. Alternative & Complementary Medicine, 2011 / PubMed)',
+                studyUrl: 'https://pubmed.ncbi.nlm.nih.gov/21480784/'
             }
         ];
     }
@@ -1015,4 +1015,5 @@ class SleepSoundEngine {
     }
 
 }
+
 

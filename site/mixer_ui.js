@@ -1,7 +1,8 @@
 /**
  * GeoHitch Sleep Mixer UI Controller (Hardened Edge-Case Release)
- * Handles sound selection, volume %, thunderstorm sub-sliders, study popups,
- * clipboard URL copying, cascading 24-hour duration validation, and WAV export.
+ * Handles master-detail sound catalog, mix inclusion checkboxes, volume %,
+ * thunderstorm sub-sliders, clipboard URL copying, cascading 24-hour
+ * duration validation, and WAV export.
  */
 document.addEventListener('DOMContentLoaded', () => {
     const engine = new SleepSoundEngine();
@@ -21,39 +22,105 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrfToken = csrfMeta ? csrfMeta.getAttribute('content') : '';
     const communityCountEl = document.getElementById('communityCount');
 
-    // Popup Modal Elements
-    const popupOverlay = document.getElementById('studyPopupOverlay');
-    const popupTitle = document.getElementById('popupTitle');
-    const popupCategory = document.getElementById('popupCategory');
-    const popupDesc = document.getElementById('popupDesc');
-    const popupStudyTitle = document.getElementById('popupStudyTitle');
-    const copyUrlBtn = document.getElementById('copyUrlBtn');
-    const copyUrlText = document.getElementById('copyUrlText');
-    const copyToast = document.getElementById('copyToast');
-    const closePopupBtn = document.getElementById('closePopupBtn');
-
     let countdownTimer = null;
     let isPlaying = false;
     let isExporting = false;
-    let activePopupUrl = '';
+    let activeSoundId = null;
+    let activeStudyUrl = '';
     let userEditedFilename = false;
-    let hoverTimer = null;
 
-    // 1. Render Sound Catalog Grouped by Category
+    // 1. Render Master-Detail Sound Catalog
+    const layout = document.createElement('div');
+    layout.className = 'catalog-layout';
+
+    const listPanel = document.createElement('div');
+    listPanel.className = 'sound-list-panel';
+    listPanel.setAttribute('aria-label', 'Sound catalog list');
+
+    const detailPanel = document.createElement('div');
+    detailPanel.className = 'sound-detail-panel';
+    detailPanel.innerHTML = `
+        <div id="detailCategory" class="detail-cat"></div>
+        <h2 id="detailTitle" class="detail-title"></h2>
+        <p id="detailShortReason" class="short-reason"></p>
+        <p id="popupDesc" class="detail-desc"></p>
+        <div id="detailControls" class="detail-controls"></div>
+        <div class="study-card">
+            <small id="popupStudyTitle"></small>
+            <button type="button" id="copyUrlBtn" class="copy-url-btn" title="Click to copy link to clipboard">
+                <span id="copyUrlText"></span>
+                <span class="copy-badge">Copy URL</span>
+            </button>
+            <div id="copyToast" class="copy-toast" role="status" aria-live="polite"></div>
+        </div>
+    `;
+
+    layout.appendChild(listPanel);
+    layout.appendChild(detailPanel);
+    catalogContainer.appendChild(layout);
+
+    const detailCategory = detailPanel.querySelector('#detailCategory');
+    const detailTitle = detailPanel.querySelector('#detailTitle');
+    const detailShortReason = detailPanel.querySelector('#detailShortReason');
+    const detailDesc = detailPanel.querySelector('#popupDesc');
+    const detailControls = detailPanel.querySelector('#detailControls');
+    const popupStudyTitle = detailPanel.querySelector('#popupStudyTitle');
+    const copyUrlBtn = detailPanel.querySelector('#copyUrlBtn');
+    const copyUrlText = detailPanel.querySelector('#copyUrlText');
+    const copyToast = detailPanel.querySelector('#copyToast');
+
     const categories = ['Nature & Comfort', 'Wellness Sleep Noise', 'Healing Frequencies'];
+    const rowById = new Map();
+    const controlsById = new Map();
+    const soundById = new Map();
+    let firstSoundId = null;
+
     categories.forEach(catName => {
         const items = catalog.filter(s => s.category === catName);
         if (!items.length) return;
 
         const section = document.createElement('section');
         section.className = 'sound-section';
-        section.innerHTML = `<h2 class="section-title">${catName}</h2><div class="sound-grid"></div>`;
-        const grid = section.querySelector('.sound-grid');
+
+        const heading = document.createElement('h3');
+        heading.className = 'section-title';
+        heading.textContent = catName;
+        section.appendChild(heading);
+
+        const list = document.createElement('div');
+        list.className = 'sound-list';
 
         items.forEach(sound => {
-            const card = document.createElement('div');
-            card.className = `sound-card ${sound.defaultChecked ? 'selected' : ''}`;
-            card.dataset.id = sound.id;
+            soundById.set(sound.id, sound);
+            if (!firstSoundId) firstSoundId = sound.id;
+
+            // Left-column compact row
+            const row = document.createElement('div');
+            row.className = `sound-row ${sound.defaultChecked ? 'selected' : ''}`;
+            row.dataset.id = sound.id;
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.className = 'sound-check';
+            checkbox.value = sound.id;
+            checkbox.checked = Boolean(sound.defaultChecked);
+            checkbox.setAttribute('aria-label', `Include ${sound.name} in mix`);
+
+            const nameBtn = document.createElement('button');
+            nameBtn.type = 'button';
+            nameBtn.className = 'sound-name';
+            nameBtn.setAttribute('aria-pressed', 'false');
+            nameBtn.textContent = sound.name;
+
+            row.appendChild(checkbox);
+            row.appendChild(nameBtn);
+            list.appendChild(row);
+            rowById.set(sound.id, row);
+
+            // Persistent per-sound controls pane in right detail panel
+            const controlsPane = document.createElement('div');
+            controlsPane.className = `sound-controls-pane ${sound.defaultChecked ? 'selected' : ''}`;
+            controlsPane.dataset.id = sound.id;
 
             let subControlsHtml = '';
             if (sound.hasSubControls) {
@@ -71,17 +138,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 `;
             }
 
-            card.innerHTML = `
-                <div class="card-top">
-                    <label class="checkbox-label">
-                        <input type="checkbox" class="sound-check" value="${sound.id}" ${sound.defaultChecked ? 'checked' : ''}>
-                        <span class="sound-name">${sound.name}</span>
-                    </label>
-                    <button type="button" class="info-btn" data-sound-id="${sound.id}" aria-label="Learn more about ${sound.name}">
-                        ? Info &amp; Study
-                    </button>
-                </div>
-                <p class="short-reason">${sound.shortReason}</p>
+            controlsPane.innerHTML = `
                 <div class="volume-control">
                     <div class="slider-row">
                         <label for="vol_${sound.id}">Volume Balance: <strong id="volVal_${sound.id}">${sound.defaultVolume}%</strong> <span class="rec-tag">(Suggested: ${sound.defaultVolume}%)</span></label>
@@ -90,31 +147,85 @@ document.addEventListener('DOMContentLoaded', () => {
                     ${subControlsHtml}
                 </div>
             `;
-            grid.appendChild(card);
+            detailControls.appendChild(controlsPane);
+            controlsById.set(sound.id, controlsPane);
         });
 
-        catalogContainer.appendChild(section);
+        section.appendChild(list);
+        listPanel.appendChild(section);
     });
 
-    // 2. Card Interactions (Checkboxes, Sliders, Hover/Click Popups)
-    catalogContainer.addEventListener('change', (e) => {
-        if (e.target.classList.contains('sound-check')) {
-            const card = e.target.closest('.sound-card');
-            card.classList.toggle('selected', e.target.checked);
-            updateActionState();
+    function setActiveSound(soundId) {
+        const sound = soundById.get(soundId);
+        if (!sound) return;
+
+        if (activeSoundId && activeSoundId !== soundId) {
+            const prevRow = rowById.get(activeSoundId);
+            if (prevRow) {
+                prevRow.classList.remove('active');
+                const prevBtn = prevRow.querySelector('.sound-name');
+                if (prevBtn) prevBtn.setAttribute('aria-pressed', 'false');
+            }
+            const prevPane = controlsById.get(activeSoundId);
+            if (prevPane) prevPane.classList.remove('active');
         }
+
+        activeSoundId = soundId;
+
+        const nextRow = rowById.get(soundId);
+        if (nextRow) {
+            nextRow.classList.add('active');
+            const nextBtn = nextRow.querySelector('.sound-name');
+            if (nextBtn) nextBtn.setAttribute('aria-pressed', 'true');
+        }
+        const nextPane = controlsById.get(soundId);
+        if (nextPane) nextPane.classList.add('active');
+
+        detailCategory.textContent = sound.category;
+        detailTitle.textContent = sound.name;
+        detailShortReason.textContent = sound.shortReason;
+        detailDesc.textContent = sound.longDescription;
+        popupStudyTitle.textContent = sound.studyTitle;
+        activeStudyUrl = sound.studyUrl;
+        copyUrlText.textContent = sound.studyUrl;
+        copyToast.classList.remove('visible');
+    }
+
+    if (firstSoundId) {
+        setActiveSound(firstSoundId);
+    }
+
+    // 2. Master-Detail Interactions (Checkboxes, Row Selection, Sliders, Copy URL)
+    listPanel.addEventListener('change', (e) => {
+        if (!e.target.classList.contains('sound-check')) return;
+        const id = e.target.value;
+        const checked = e.target.checked;
+        const row = rowById.get(id);
+        const controlsPane = controlsById.get(id);
+        if (row) row.classList.toggle('selected', checked);
+        if (controlsPane) controlsPane.classList.toggle('selected', checked);
+        updateActionState();
     });
 
-    catalogContainer.addEventListener('input', (e) => {
+    listPanel.addEventListener('click', (e) => {
+        if (e.target.closest('.sound-check')) return;
+        const row = e.target.closest('.sound-row');
+        if (!row) return;
+        setActiveSound(row.dataset.id);
+    });
+
+    detailControls.addEventListener('input', (e) => {
         if (e.target.classList.contains('vol-slider')) {
             const id = e.target.id.replace('vol_', '');
             const val = Number(e.target.value);
             document.getElementById(`volVal_${id}`).textContent = `${val}%`;
-            const card = e.target.closest('.sound-card');
-            const chk = card.querySelector('.sound-check');
-            if (!chk.checked && val > 0) {
+            const row = rowById.get(id);
+            const controlsPane = controlsById.get(id);
+            const chk = row ? row.querySelector('.sound-check') : null;
+            if (chk && !chk.checked && val > 0) {
                 chk.checked = true;
-                card.classList.add('selected');
+                row.classList.add('selected');
+                if (controlsPane) controlsPane.classList.add('selected');
             }
             updateActionState();
         } else if (e.target.id.startsWith('rain_')) {
@@ -126,66 +237,13 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    catalogContainer.addEventListener('mouseover', (e) => {
-        const btn = e.target.closest('.info-btn');
-        if (!btn) return;
-        if (hoverTimer) clearTimeout(hoverTimer);
-        hoverTimer = setTimeout(() => openStudyPopup(btn.dataset.soundId), 350);
-    });
-    catalogContainer.addEventListener('mouseout', (e) => {
-        if (e.target.closest('.info-btn') && hoverTimer) {
-            clearTimeout(hoverTimer);
-            hoverTimer = null;
-        }
-    });
-    catalogContainer.addEventListener('click', (e) => {
-        const btn = e.target.closest('.info-btn');
-        if (btn) {
-            openStudyPopup(btn.dataset.soundId);
-        }
-    });
-
-    function openStudyPopup(soundId) {
-        if (hoverTimer) {
-            clearTimeout(hoverTimer);
-            hoverTimer = null;
-        }
-        const sound = catalog.find(s => s.id === soundId);
-        if (!sound) return;
-
-        popupCategory.textContent = sound.category;
-        popupTitle.textContent = sound.name;
-        popupDesc.textContent = sound.longDescription;
-        popupStudyTitle.textContent = sound.studyTitle;
-        activePopupUrl = sound.studyUrl;
-        copyUrlText.textContent = sound.studyUrl;
-        copyToast.classList.remove('visible');
-
-        popupOverlay.classList.add('open');
-        popupOverlay.setAttribute('aria-hidden', 'false');
-        closePopupBtn.focus();
-    }
-
-    function closeStudyPopup() {
-        popupOverlay.classList.remove('open');
-        popupOverlay.setAttribute('aria-hidden', 'true');
-    }
-
-    closePopupBtn.addEventListener('click', closeStudyPopup);
-    popupOverlay.addEventListener('click', (e) => {
-        if (e.target === popupOverlay) closeStudyPopup();
-    });
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && popupOverlay.classList.contains('open')) closeStudyPopup();
-    });
-
     copyUrlBtn.addEventListener('click', async () => {
-        if (!activePopupUrl) return;
+        if (!activeStudyUrl) return;
         try {
-            await navigator.clipboard.writeText(activePopupUrl);
+            await navigator.clipboard.writeText(activeStudyUrl);
         } catch (err) {
             const temp = document.createElement('textarea');
-            temp.value = activePopupUrl;
+            temp.value = activeStudyUrl;
             document.body.appendChild(temp);
             temp.select();
             document.execCommand('copy');
@@ -472,4 +530,5 @@ document.addEventListener('DOMContentLoaded', () => {
 
     enforceDurationRules('init');
 });
+
 
